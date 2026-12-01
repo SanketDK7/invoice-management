@@ -17,7 +17,7 @@ def _to_decimal(value):
 
     try:
         return Decimal(str(value))
-    except InvalidOperation:
+    except (InvalidOperation, TypeError, ValueError):
         raise ValueError(f"Invalid monetary value: {value}")
 
 
@@ -120,6 +120,7 @@ def insert_invoice(invoice_data):
             connection.close()
 
 
+
 def insert_invoice_items(invoice_id, user_id, items):
     """
     Insert multiple items associated with an invoice.
@@ -133,9 +134,8 @@ def insert_invoice_items(invoice_id, user_id, items):
         list: Generated item IDs.
     """
 
-    import uuid
-
-    from decimal import Decimal, InvalidOperation
+    if not isinstance(items, list):
+        raise ValueError("items must be a list.")
 
     if not invoice_id:
         raise ValueError("invoice_id is required.")
@@ -164,6 +164,9 @@ def insert_invoice_items(invoice_id, user_id, items):
 
     for item in items:
 
+        if not isinstance(item, dict):
+            raise ValueError("Each item must be a dictionary.")
+
         description = item.get("item_description")
 
         if not description:
@@ -174,10 +177,13 @@ def insert_invoice_items(invoice_id, user_id, items):
             unit_price = Decimal(str(item["unit_price"]))
             amount = Decimal(str(item["amount"]))
 
-        except (KeyError, InvalidOperation, TypeError):
+        except (KeyError, InvalidOperation, TypeError, ValueError):
             raise ValueError(
                 "Each item must have valid quantity, unit_price and amount."
             )
+
+        if not all(v.is_finite() for v in (quantity, unit_price, amount)):
+            raise ValueError("Item values must be finite numbers.")
 
         if quantity <= 0:
             raise ValueError("Item quantity must be greater than zero.")
@@ -205,7 +211,8 @@ def insert_invoice_items(invoice_id, user_id, items):
         connection = get_connection()
         cursor = connection.cursor()
 
-        cursor.executemany(query, values)
+        for item_values in values:
+            cursor.execute(query, item_values)
 
         return item_ids
 
