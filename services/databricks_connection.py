@@ -1,6 +1,5 @@
 
 import os
-import streamlit as st
 from databricks import sql
 from databricks.sdk.core import Config
 
@@ -27,16 +26,11 @@ def get_connection():
 def test_connection():
     """Test the SQL Warehouse connection."""
 
-    connection = None
-
     try:
-        connection = get_connection()
-        cursor = connection.cursor()
-
-        cursor.execute("SELECT 1 AS connection_test")
-        result = cursor.fetchone()
-
-        cursor.close()
+        with get_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1 AS connection_test")
+                result = cursor.fetchone()
 
         return {
             "success": True,
@@ -48,7 +42,3 @@ def test_connection():
             "success": False,
             "error": str(error)
         }
-
-    finally:
-        if connection:
-            connection.close()
